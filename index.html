@@ -29,8 +29,16 @@
 
     window.daftarCloud = null;
     try {
-      const appId = typeof __app_id !== 'undefined' ? __app_id : 'daftar-supermarket-app';
-      const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'daftar-app-8aa38';
+      const firebaseConfig = {
+        apiKey: "AIzaSyA-g3-5lb1upI8lAevKD5WEMp73yIAL5Wk",
+        authDomain: "daftar-app-8aa38.firebaseapp.com",
+        projectId: "daftar-app-8aa38",
+        storageBucket: "daftar-app-8aa38.firebasestorage.app",
+        messagingSenderId: "54346971673",
+        appId: "1:54346971673:web:0aabeab8d9b25467bc0888",
+        measurementId: "G-L8DVSZZEFL"
+      };
       if (firebaseConfig) {
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
