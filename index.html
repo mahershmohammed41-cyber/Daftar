@@ -21,6 +21,26 @@
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <!-- أيقونات Lucide -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Firebase للمزامنة السحابية -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.daftarCloud = null;
+    try {
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'daftar-supermarket-app';
+      const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+      if (firebaseConfig) {
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        window.daftarCloud = { appId, auth, db, signInAnonymously, signInWithCustomToken, onAuthStateChanged, doc, setDoc, onSnapshot, collection };
+      }
+    } catch (e) {
+      console.warn('Cloud sync not configured yet:', e);
+    }
+  </script>
   <style>
     body {
       font-family: 'Cairo', sans-serif;
@@ -145,35 +165,85 @@
       }, [subscribers]);
 
       const [newSubForm, setNewSubForm] = useState({ shopName: '', phone: '', username: '', password: '' });
+      const [cloudStatus, setCloudStatus] = useState('connecting'); // 'synced' | 'connecting' | 'local'
       const [sales, setSales] = useState(() => { try { return JSON.parse(localStorage.getItem('daftar_sales') || '[]'); } catch { return []; } });
       const [debts, setDebts] = useState(() => { try { return JSON.parse(localStorage.getItem('daftar_debts') || '[]'); } catch { return []; } });
       const [expenses, setExpenses] = useState(() => { try { return JSON.parse(localStorage.getItem('daftar_expenses') || '[]'); } catch { return []; } });
 
+      // تهيئة المزامنة السحابية الفورية
+      useEffect(() => {
+        const cloud = window.daftarCloud;
+        if (!cloud) {
+          setCloudStatus('local');
+          return;
+        }
+        let unsubSales = null;
+        const initCloud = async () => {
+          try {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await cloud.signInWithCustomToken(cloud.auth, __initial_auth_token);
+            } else {
+              await cloud.signInAnonymously(cloud.auth);
+            }
+            const user = cloud.auth.currentUser;
+            if (!user) return;
+            setCloudStatus('synced');
+
+            const dataDocRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'daftar_store', 'main');
+            unsubSales = cloud.onSnapshot(dataDocRef, (snap) => {
+              if (snap.exists()) {
+                const data = snap.data();
+                if (Array.isArray(data.sales)) setSales(data.sales);
+                if (Array.isArray(data.debts)) setDebts(data.debts);
+                if (Array.isArray(data.expenses)) setExpenses(data.expenses);
+                if (Array.isArray(data.subscribers)) setSubscribers(data.subscribers);
+              }
+            }, () => {
+              setCloudStatus('local');
+            });
+          } catch (err) {
+            setCloudStatus('local');
+          }
+        };
+        initCloud();
+        return () => { if (unsubSales) unsubSales(); };
+      }, []);
+
+      // حفظ البيانات محلياً وسحابياً عند أي تغيير
       useEffect(() => {
         try {
           localStorage.setItem('daftar_sales', JSON.stringify(sales));
           localStorage.setItem('daftar_debts', JSON.stringify(debts));
           localStorage.setItem('daftar_expenses', JSON.stringify(expenses));
         } catch {}
-      }, [sales, debts, expenses]);
+
+        const cloud = window.daftarCloud;
+        if (cloud && cloud.auth?.currentUser && cloudStatus === 'synced') {
+          const dataDocRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', 'daftar_store', 'main');
+          cloud.setDoc(dataDocRef, { sales, debts, expenses, subscribers, updatedAt: new Date().toISOString() }, { merge: true }).catch(() => {});
+        }
+      }, [sales, debts, expenses, subscribers, cloudStatus]);
 
       const [saleForm, setSaleForm] = useState({ amount: '', profit: '', type: 'كاش', note: '' });
       const [debtForm, setDebtForm] = useState({ name: '', phone: '', amount: '', note: '' });
       const [expenseForm, setExpenseForm] = useState({ title: '', amount: '', category: 'بضاعة' });
       const [debtSearch, setDebtSearch] = useState('');
+
       const [selectedDebt, setSelectedDebt] = useState(null);
       const [debtActionModal, setDebtActionModal] = useState(null);
       const [actionAmount, setActionAmount] = useState('');
       const [actionNote, setActionNote] = useState('');
 
-      const [trialStart] = useState(() => {
+      const [trialStart, setTrialStart] = useState(() => {
         try {
           const saved = localStorage.getItem('daftar_trial_start');
           if (saved) return saved;
           const now = new Date().toISOString();
           localStorage.setItem('daftar_trial_start', now);
           return now;
-        } catch { return new Date().toISOString(); }
+        } catch {
+          return new Date().toISOString();
+        }
       });
 
       const [isActivated, setIsActivated] = useState(() => {
@@ -185,9 +255,15 @@
       const [licenseInput, setLicenseInput] = useState('');
 
       const trialStatus = useMemo(() => {
-        if (forceExpiredPreview) return { daysLeft: 0, isExpired: true, isActivated: false };
-        if (isActivated) return { daysLeft: 999, isExpired: false, isActivated: true };
-        const diffDays = Math.floor((Date.now() - new Date(trialStart).getTime()) / (1000 * 60 * 60 * 24));
+        if (forceExpiredPreview) {
+          return { daysLeft: 0, isExpired: true, isActivated: false };
+        }
+        if (isActivated) {
+          return { daysLeft: 999, isExpired: false, isActivated: true };
+        }
+        const start = new Date(trialStart).getTime();
+        const now = Date.now();
+        const diffDays = Math.floor((now - start) / (1000 * 60 * 60 * 24));
         const daysLeft = Math.max(0, 7 - diffDays);
         return { daysLeft, isExpired: daysLeft <= 0, isActivated: false };
       }, [trialStart, isActivated, forceExpiredPreview]);
@@ -582,7 +658,9 @@
                     <div>
                       <div className="inline-flex items-center gap-1.5 text-xs bg-white/15 px-3 py-1 rounded-full mb-2">
                         <Icon name="cloud" className="w-3.5 h-3.5" />
-                        <span>البيانات محفوظة ومتزامنة</span>
+                        <span>
+                          {cloudStatus === 'synced' ? 'متزامن سحابياً الآن ✓' : cloudStatus === 'connecting' ? 'جاري الاتصال بالسحابة...' : 'محفوظ محلياً على هذا الجهاز'}
+                        </span>
                       </div>
                       <h2 className="text-2xl font-extrabold">أهلاً بك، {currentUser.shopName}</h2>
                       <p className="text-sm text-emerald-100 mt-1 flex items-center gap-1.5">
