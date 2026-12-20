@@ -1,153 +1,1919 @@
-<!-- ... existing code ... -->
-      const [newSubForm, setNewSubForm] = useState({ shopName: '', phone: '', username: '', password: '' });
-      const [ownerTab, setOwnerTab] = useState('active'); // 'active' | 'archived'
-      const [editingSub, setEditingSub] = useState(null);
-      const [cloudStatus, setCloudStatus] = useState('connecting'); // 'synced' | 'connecting' | 'local'
-<!-- ... existing code ... -->
-        const found = subscribers.find((sub) => sub.username === u && sub.password === p && !sub.archived);
-        if (found) {
-<!-- ... existing code ... -->
-      const toggleSubscriberStatus = (id) => {
-        setSubscribers(subscribers.map((s) => s.id === id ? { ...s, status: s.status === 'active' ? 'suspended' : 'active' } : s));
-        showToast('تم تحديث حالة اشتراك المشترك.');
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  LayoutDashboard,
+  ShoppingCart,
+  BookOpen,
+  Receipt,
+  LogOut,
+  Sun,
+  Moon,
+  Plus,
+  Trash2,
+  Search,
+  Lock,
+  Unlock,
+  CheckCircle2,
+  AlertCircle,
+  Wallet,
+  TrendingUp,
+  TrendingDown,
+  Users,
+  History,
+  KeyRound,
+  MessageCircle,
+  X,
+  ShieldCheck,
+  Cloud,
+  Calendar,
+  Eye,
+  Ban,
+  RefreshCw,
+} from 'lucide-react';
+
+// شعار تطبيق "دفتر" (جوال + دفتر ديون مفتوح + سهم الأرباح الذهبي)
+function DaftarLogo({ className = 'w-14 h-14' }) {
+  return (
+    <svg viewBox="0 0 120 120" className={className} xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="daftarBg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#10b981" />
+          <stop offset="100%" stopColor="#0f766e" />
+        </linearGradient>
+        <linearGradient id="daftarGold" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#0d9488" />
+          <stop offset="55%" stopColor="#eab308" />
+          <stop offset="100%" stopColor="#f59e0b" />
+        </linearGradient>
+      </defs>
+      <rect x="6" y="6" width="108" height="108" rx="26" fill="url(#daftarBg)" />
+      {/* إطار الجوال */}
+      <rect x="38" y="18" width="52" height="84" rx="10" fill="none" stroke="#ffffff" strokeWidth="5" />
+      <line x1="56" y1="26" x2="72" y2="26" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+      <line x1="58" y1="93" x2="70" y2="93" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
+      {/* دفتر الديون المفتوح */}
+      <path
+        d="M22 36 Q42 32 58 40 L58 84 Q42 76 22 80 Z"
+        fill="#ecfdf5"
+        stroke="#0f766e"
+        strokeWidth="3.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M29 47 H49 M29 56 H49 M29 65 H43"
+        stroke="#0d9488"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
+      {/* سهم الأرباح الذهبي */}
+      <path
+        d="M46 72 L62 56 L72 66 L96 36"
+        fill="none"
+        stroke="url(#daftarGold)"
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+const VALID_KEYS = ['DFTR-2026-VIP1', 'DFTR-PRO-8899', 'DFTR-GOLD-2026'];
+const WHATSAPP_NUMBER = '972598283703';
+const WHATSAPP_DISPLAY = '00972598283703';
+
+export default function App() {
+  // الوضع الليلي / النهاري
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem('daftar_dark_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('daftar_dark_mode', String(darkMode));
+    } catch {}
+  }, [darkMode]);
+
+  // حالة تسجيل الدخول والأدوار
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('daftar_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loginUser, setLoginUser] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  // التنقل
+  const [activeTab, setActiveTab] = useState('dashboard');
+
+  // إشعارات سريعة (Toast)
+  const [toast, setToast] = useState(null);
+  const showToast = (msg, type = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  // بيانات المشتركين (تُدار من حساب المالك owner / owner2026)
+  const [subscribers, setSubscribers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('daftar_subscribers');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      {
+        id: 'sub-1',
+        shopName: 'سوبرماركت البركة',
+        phone: '0598283703',
+        username: 'admin',
+        password: 'admin1234',
+        licenseKey: 'DFTR-2026-VIP1',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      },
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('daftar_subscribers', JSON.stringify(subscribers));
+    } catch {}
+  }, [subscribers]);
+
+  // نموذج إضافة مشترك جديد
+  const [newSubForm, setNewSubForm] = useState({
+    shopName: '',
+    phone: '',
+    username: '',
+    password: '',
+  });
+  const [ownerTab, setOwnerTab] = useState('active'); // 'active' | 'archived'
+  const [editingSub, setEditingSub] = useState(null);
+
+  // بيانات المحاسبة للزبون
+  const [sales, setSales] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('daftar_sales') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  const [debts, setDebts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('daftar_debts') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  const [expenses, setExpenses] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('daftar_expenses') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('daftar_sales', JSON.stringify(sales));
+      localStorage.setItem('daftar_debts', JSON.stringify(debts));
+      localStorage.setItem('daftar_expenses', JSON.stringify(expenses));
+    } catch {}
+  }, [sales, debts, expenses]);
+
+  // نماذج الإدخال
+  const [saleForm, setSaleForm] = useState({ amount: '', profit: '', type: 'كاش', note: '' });
+  const [debtForm, setDebtForm] = useState({ name: '', phone: '', amount: '', note: '' });
+  const [expenseForm, setExpenseForm] = useState({ title: '', amount: '', category: 'بضاعة' });
+  const [debtSearch, setDebtSearch] = useState('');
+
+  // نوافذ حركات الديون
+  const [selectedDebt, setSelectedDebt] = useState(null);
+  const [debtActionModal, setDebtActionModal] = useState(null); // 'purchase' | 'payment' | 'history'
+  const [actionAmount, setActionAmount] = useState('');
+  const [actionNote, setActionNote] = useState('');
+
+  // نظام الفترة التجريبية (7 أيام) والتفعيل
+  const [trialStart, setTrialStart] = useState(() => {
+    try {
+      const saved = localStorage.getItem('daftar_trial_start');
+      if (saved) return saved;
+      const now = new Date().toISOString();
+      localStorage.setItem('daftar_trial_start', now);
+      return now;
+    } catch {
+      return new Date().toISOString();
+    }
+  });
+
+  const [isActivated, setIsActivated] = useState(() => {
+    try {
+      return localStorage.getItem('daftar_activated') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const [forceExpiredPreview, setForceExpiredPreview] = useState(false);
+  const [showActivateModal, setShowActivateModal] = useState(false);
+  const [licenseInput, setLicenseInput] = useState('');
+
+  const trialStatus = useMemo(() => {
+    if (forceExpiredPreview) {
+      return { daysLeft: 0, isExpired: true, isActivated: false };
+    }
+    if (isActivated) {
+      return { daysLeft: 999, isExpired: false, isActivated: true };
+    }
+    const start = new Date(trialStart).getTime();
+    const now = Date.now();
+    const diffDays = Math.floor((now - start) / (1000 * 60 * 60 * 24));
+    const daysLeft = Math.max(0, 7 - diffDays);
+    return {
+      daysLeft,
+      isExpired: daysLeft <= 0,
+      isActivated: false,
+    };
+  }, [trialStart, isActivated, forceExpiredPreview]);
+
+  const canModify = () => {
+    if (trialStatus.isExpired) {
+      setShowActivateModal(true);
+      showToast('انتهت الفترة التجريبية — فعّل النسخة الكاملة للمتابعة.', 'error');
+      return false;
+    }
+    return true;
+  };
+
+  const formatDate = (iso) => {
+    try {
+      return new Date(iso).toLocaleString('ar-EG', {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return iso;
+    }
+  };
+
+  // حسابات لوحة التحكم
+  const totalSales = useMemo(() => sales.reduce((sum, s) => sum + Number(s.amount || 0), 0), [sales]);
+  const totalProfit = useMemo(() => sales.reduce((sum, s) => sum + Number(s.profit || 0), 0), [sales]);
+  const totalExpenses = useMemo(() => expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0), [expenses]);
+  const totalDebtsRemaining = useMemo(
+    () => debts.reduce((sum, d) => sum + Number(d.remaining || 0), 0),
+    [debts]
+  );
+  const netProfit = totalProfit - totalExpenses;
+
+  const filteredDebts = useMemo(() => {
+    if (!debtSearch.trim()) return debts;
+    return debts.filter(
+      (d) =>
+        d.name.toLowerCase().includes(debtSearch.toLowerCase()) ||
+        (d.phone && d.phone.includes(debtSearch))
+    );
+  }, [debts, debtSearch]);
+
+  // تسجيل الدخول
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setLoginError('');
+    const u = loginUser.trim();
+    const p = loginPass.trim();
+
+    // حساب المالك الرئيسي (Super Admin)
+    if (u === 'owner' && p === 'owner2026') {
+      const ownerObj = { username: 'owner', role: 'owner', shopName: 'لوحة تحكم المالك' };
+      setCurrentUser(ownerObj);
+      try {
+        localStorage.setItem('daftar_user', JSON.stringify(ownerObj));
+      } catch {}
+      setLoginUser('');
+      setLoginPass('');
+      return;
+    }
+
+    // التحقق من المشتركين
+    const found = subscribers.find((sub) => sub.username === u && sub.password === p && !sub.archived);
+    if (found) {
+      if (found.status === 'suspended') {
+        setLoginError('تم إيقاف هذا الاشتراك مؤقتاً. يرجى التواصل مع الإدارة لتجديد الاشتراك.');
+        return;
+      }
+      const userObj = {
+        username: found.username,
+        role: 'shop',
+        shopName: found.shopName,
+        id: found.id,
       };
+      setCurrentUser(userObj);
+      try {
+        localStorage.setItem('daftar_user', JSON.stringify(userObj));
+      } catch {}
+      setLoginUser('');
+      setLoginPass('');
+      return;
+    }
 
-      const archiveSubscriber = (id) => {
-        setSubscribers(subscribers.map((s) => s.id === id ? { ...s, archived: true, status: 'suspended' } : s));
-        showToast('تم نقل المشترك إلى الأرشيف.');
+    setLoginError('اسم المستخدم أو كلمة المرور غير صحيحة.');
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setForceExpiredPreview(false);
+    try {
+      localStorage.removeItem('daftar_user');
+    } catch {}
+  };
+
+  // دالة معاينة النسخة المنتهية من حساب المالك
+  const handlePreviewExpiredMode = () => {
+    setForceExpiredPreview(true);
+    setCurrentUser({
+      username: 'preview-expired',
+      role: 'shop',
+      shopName: 'سوبرماركت تجريبي (معاينة منتهية)',
+    });
+    setActiveTab('dashboard');
+    showToast('أنت الآن تشاهد التطبيق كما يراه المشترك بعد انتهاء التجربة.', 'error');
+  };
+
+  // العودة من المعاينة إلى لوحة تحكم المالك
+  const handleReturnToOwner = () => {
+    setForceExpiredPreview(false);
+    const ownerObj = { username: 'owner', role: 'owner', shopName: 'لوحة تحكم المالك' };
+    setCurrentUser(ownerObj);
+    try {
+      localStorage.setItem('daftar_user', JSON.stringify(ownerObj));
+    } catch {}
+  };
+
+  // تفعيل النسخة برمز التفعيل
+  const handleActivate = (e) => {
+    e.preventDefault();
+    const code = licenseInput.trim().toUpperCase();
+    const matchesSub = subscribers.some((sub) => sub.licenseKey.toUpperCase() === code);
+    if (VALID_KEYS.includes(code) || matchesSub || code.startsWith('DFTR-')) {
+      setIsActivated(true);
+      setForceExpiredPreview(false);
+      try {
+        localStorage.setItem('daftar_activated', 'true');
+      } catch {}
+      setShowActivateModal(false);
+      setLicenseInput('');
+      showToast('تم تفعيل النسخة الكاملة بنجاح! 🎉', 'success');
+    } else {
+      showToast('رمز التفعيل غير صحيح. تأكد منه أو اطلبه عبر واتساب.', 'error');
+    }
+  };
+
+  // إضافة مبيعات
+  const handleAddSale = (e) => {
+    e.preventDefault();
+    if (!canModify()) return;
+    const amt = parseFloat(saleForm.amount);
+    if (!amt || amt <= 0) return;
+    const prof = saleForm.profit ? parseFloat(saleForm.profit) : amt * 0.2;
+    const newSale = {
+      id: Date.now().toString(),
+      amount: amt,
+      profit: prof,
+      type: saleForm.type,
+      note: saleForm.note.trim() || 'مبيعات عامة',
+      date: new Date().toISOString(),
+    };
+    setSales([newSale, ...sales]);
+    setSaleForm({ amount: '', profit: '', type: 'كاش', note: '' });
+    showToast('تم تسجيل عملية البيع بنجاح.');
+  };
+
+  // إضافة زبون دين جديد
+  const handleAddDebt = (e) => {
+    e.preventDefault();
+    if (!canModify()) return;
+    const amt = parseFloat(debtForm.amount);
+    if (!debtForm.name.trim() || !amt || amt <= 0) return;
+    const now = new Date().toISOString();
+    const newDebt = {
+      id: Date.now().toString(),
+      name: debtForm.name.trim(),
+      phone: debtForm.phone.trim(),
+      total: amt,
+      remaining: amt,
+      createdAt: now,
+      transactions: [
+        {
+          id: `${Date.now()}-t`,
+          type: 'purchase',
+          amount: amt,
+          note: debtForm.note.trim() || 'رصيد افتتاحي / مشتريات',
+          date: now,
+        },
+      ],
+    };
+    setDebts([newDebt, ...debts]);
+    setDebtForm({ name: '', phone: '', amount: '', note: '' });
+    showToast('تم تسجيل الزبون في دفتر الديون.');
+  };
+
+  // تنفيذ حركة (إضافة مشتريات أو تسديد دفعة) على زبون
+  const handleDebtAction = (e) => {
+    e.preventDefault();
+    if (!canModify() || !selectedDebt) return;
+    const amt = parseFloat(actionAmount);
+    if (!amt || amt <= 0) return;
+    const now = new Date().toISOString();
+    const isPurchase = debtActionModal === 'purchase';
+
+    const updated = debts.map((d) => {
+      if (d.id !== selectedDebt.id) return d;
+      const newTotal = isPurchase ? d.total + amt : d.total;
+      const newRemaining = isPurchase ? d.remaining + amt : Math.max(0, d.remaining - amt);
+      const tx = {
+        id: `${Date.now()}-tx`,
+        type: isPurchase ? 'purchase' : 'payment',
+        amount: amt,
+        note: actionNote.trim() || (isPurchase ? 'مشتريات جديدة' : 'دفعة نقدية'),
+        date: now,
       };
-
-      const restoreSubscriber = (id) => {
-        setSubscribers(subscribers.map((s) => s.id === id ? { ...s, archived: false, status: 'active' } : s));
-        showToast('تم استرجاع المشترك إلى القائمة الحالية.');
+      return {
+        ...d,
+        total: newTotal,
+        remaining: newRemaining,
+        transactions: [tx, ...(d.transactions || [])],
       };
+    });
 
-      const deleteSubscriberPermanently = (id) => {
-        setSubscribers(subscribers.filter((s) => s.id !== id));
-        showToast('تم حذف المشترك نهائياً.');
-      };
+    setDebts(updated);
+    setActionAmount('');
+    setActionNote('');
+    setDebtActionModal(null);
+    setSelectedDebt(null);
+    showToast(isPurchase ? 'تمت إضافة المشتريات وحفظها بالتاريخ.' : 'تم تسجيل الدفعة وتحديث الرصيد.');
+  };
 
-      const handleSaveEditSubscriber = (e) => {
-        e.preventDefault();
-        if (!editingSub) return;
-        setSubscribers(subscribers.map((s) => s.id === editingSub.id ? {
-          ...s,
-          shopName: editingSub.shopName.trim(),
-          phone: editingSub.phone.trim(),
-          username: editingSub.username.trim(),
-          password: editingSub.password.trim(),
-        } : s));
-        setEditingSub(null);
-        showToast('تم تحديث بيانات المشترك بنجاح.');
-      };
+  // إضافة مصروف
+  const handleAddExpense = (e) => {
+    e.preventDefault();
+    if (!canModify()) return;
+    const amt = parseFloat(expenseForm.amount);
+    if (!expenseForm.title.trim() || !amt || amt <= 0) return;
+    const newExp = {
+      id: Date.now().toString(),
+      title: expenseForm.title.trim(),
+      amount: amt,
+      category: expenseForm.category,
+      date: new Date().toISOString(),
+    };
+    setExpenses([newExp, ...expenses]);
+    setExpenseForm({ title: '', amount: '', category: 'بضاعة' });
+    showToast('تم تسجيل المصروف بنجاح.');
+  };
 
-      if (!currentUser) {
-<!-- ... existing code ... -->
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => setOwnerTab('active')}
-                    className={`px-4 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition ${ownerTab === 'active' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20' : darkMode ? 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}
-                  >
-                    <Icon name="users" className="w-4 h-4" />
-                    المشتركون الحاليون ({subscribers.filter((s) => !s.archived).length})
-                  </button>
-                  <button
-                    onClick={() => setOwnerTab('archived')}
-                    className={`px-4 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition ${ownerTab === 'archived' ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20' : darkMode ? 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button onClick={() => setOwnerTab('active')} className={`px-4 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition ${ownerTab === 'active' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20' : darkMode ? 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}>
-                    <Icon name="users" className="w-4 h-4" />
-                    المشتركون الحاليون ({subscribers.filter((s) => !s.archived).length})
-                  </button>
-                  <button onClick={() => setOwnerTab('archived')} className={`px-4 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition ${ownerTab === 'archived' ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20' : darkMode ? 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'}`}>
-                    <Icon name="archive" className="w-4 h-4" />
-                    الأرشيف ({subscribers.filter((s) => s.archived).length})
-                  </button>
-                </div>
+  // توليد رمز تفعيل للمالك
+  const generateLicenseKey = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let part1 = '';
+    let part2 = '';
+    for (let i = 0; i < 4; i++) {
+      part1 += chars[Math.floor(Math.random() * chars.length)];
+      part2 += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return `DFTR-${part1}-${part2}`;
+  };
 
-                {ownerTab === 'active' ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {subscribers.filter((s) => !s.archived).length === 0 ? (
-                      <p className={`col-span-full text-center py-8 text-sm ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>لا يوجد مشتركون حاليون.</p>
-                    ) : subscribers.filter((s) => !s.archived).map((sub) => (
-                      <div key={sub.id} className={`p-5 rounded-3xl border shadow-sm space-y-3 ${darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+  const handleAddSubscriber = (e) => {
+    e.preventDefault();
+    if (!newSubForm.shopName.trim() || !newSubForm.username.trim() || !newSubForm.password.trim()) {
+      showToast('يرجى تعبئة اسم المحل واسم المستخدم وكلمة المرور.', 'error');
+      return;
+    }
+    const newSub = {
+      id: `sub-${Date.now()}`,
+      shopName: newSubForm.shopName.trim(),
+      phone: newSubForm.phone.trim(),
+      username: newSubForm.username.trim(),
+      password: newSubForm.password.trim(),
+      licenseKey: generateLicenseKey(),
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    };
+    setSubscribers([newSub, ...subscribers]);
+    setNewSubForm({ shopName: '', phone: '', username: '', password: '' });
+    showToast('تمت إضافة المشترك وتوليد رمز التفعيل له.');
+  };
+
+  const toggleSubscriberStatus = (id) => {
+    setSubscribers(
+      subscribers.map((s) =>
+        s.id === id ? { ...s, status: s.status === 'active' ? 'suspended' : 'active' } : s
+      )
+    );
+    showToast('تم تحديث حالة اشتراك المشترك.');
+  };
+
+  const archiveSubscriber = (id) => {
+    setSubscribers(
+      subscribers.map((s) =>
+        s.id === id ? { ...s, archived: true, status: 'suspended' } : s
+      )
+    );
+    showToast('تم نقل المشترك إلى الأرشيف.');
+  };
+
+  const restoreSubscriber = (id) => {
+    setSubscribers(
+      subscribers.map((s) =>
+        s.id === id ? { ...s, archived: false, status: 'active' } : s
+      )
+    );
+    showToast('تم استرجاع المشترك إلى القائمة الحالية.');
+  };
+
+  const deleteSubscriberPermanently = (id) => {
+    setSubscribers(subscribers.filter((s) => s.id !== id));
+    showToast('تم حذف المشترك نهائياً.');
+  };
+
+  const handleSaveEditSubscriber = (e) => {
+    e.preventDefault();
+    if (!editingSub) return;
+    setSubscribers(
+      subscribers.map((s) =>
+        s.id === editingSub.id
+          ? {
+              ...s,
+              shopName: editingSub.shopName.trim(),
+              phone: editingSub.phone.trim(),
+              username: editingSub.username.trim(),
+              password: editingSub.password.trim(),
+            }
+          : s
+      )
+    );
+    setEditingSub(null);
+    showToast('تم تحديث بيانات المشترك بنجاح.');
+  };
+
+  // 1) شاشة تسجيل الدخول
+  if (!currentUser) {
+    return (
+      <div
+        dir="rtl"
+        className={`min-h-screen flex flex-col justify-between relative overflow-hidden transition-colors duration-300 ${
+          darkMode
+            ? 'bg-slate-950 text-slate-100'
+            : 'bg-gradient-to-br from-emerald-50 via-white to-teal-50 text-slate-800'
+        }`}
+      >
+        {/* تأثيرات خلفية عصرية */}
+        <div className="pointer-events-none fixed inset-0 overflow-hidden">
+          <div
+            className={`absolute -top-24 -right-24 w-96 h-96 rounded-full blur-3xl opacity-30 ${
+              darkMode ? 'bg-emerald-700' : 'bg-emerald-300'
+            }`}
+          />
+          <div
+            className={`absolute -bottom-24 -left-24 w-96 h-96 rounded-full blur-3xl opacity-30 ${
+              darkMode ? 'bg-teal-700' : 'bg-amber-200'
+            }`}
+          />
+        </div>
+
+        {/* زر الوضع الليلي / النهاري */}
+        <div className="relative z-10 flex justify-end p-5">
+          <button
+            onClick={() => setDarkMode(!darkMode)}
+            className={`p-3 rounded-2xl border shadow-sm transition ${
+              darkMode
+                ? 'bg-slate-900 border-slate-800 text-amber-400 hover:bg-slate-800'
+                : 'bg-white/80 border-slate-200 text-slate-700 hover:bg-white'
+            }`}
+            title={darkMode ? 'الوضع النهاري' : 'الوضع المظلم'}
+          >
+            {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
+        </div>
+
+        {/* بطاقة تسجيل الدخول */}
+        <div className="relative z-10 flex-1 flex items-center justify-center p-4">
+          <div
+            className={`w-full max-w-md rounded-3xl border shadow-2xl p-8 backdrop-blur-xl ${
+              darkMode
+                ? 'bg-slate-900/85 border-slate-800'
+                : 'bg-white/90 border-white'
+            }`}
+          >
+            <div className="flex flex-col items-center text-center mb-8">
+              <DaftarLogo className="w-20 h-20 shadow-lg rounded-2xl mb-4" />
+              <h1 className="text-2xl font-extrabold tracking-tight">نظام دفتر المحاسبي</h1>
+              <p className={`text-sm mt-1.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                إدارة السوبرماركت والمبيعات والديون بسهولة وأمان
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="mb-4 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs font-bold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className={`block text-xs font-bold mb-1.5 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+                  اسم المستخدم
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={loginUser}
+                  onChange={(e) => setLoginUser(e.target.value)}
+                  placeholder="أدخل اسم المستخدم"
+                  className={`w-full px-4 py-3 rounded-2xl border outline-none text-sm transition ${
+                    darkMode
+                      ? 'bg-slate-800 border-slate-700 focus:border-emerald-500 text-white'
+                      : 'bg-slate-50 border-slate-200 focus:border-emerald-500 text-slate-900'
+                  }`}
+                />
+              </div>
+              <div>
+                <label className={`block text-xs font-bold mb-1.5 ${darkMode ? 'text-slate-300' : 'text-slate-700'}`}>
+                  كلمة المرور
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={loginPass}
+                  onChange={(e) => setLoginPass(e.target.value)}
+                  placeholder="••••••••"
+                  className={`w-full px-4 py-3 rounded-2xl border outline-none text-sm transition ${
+                    darkMode
+                      ? 'bg-slate-800 border-slate-700 focus:border-emerald-500 text-white'
+                      : 'bg-slate-50 border-slate-200 focus:border-emerald-500 text-slate-900'
+                  }`}
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-l from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition"
+              >
+                <Lock className="w-4 h-4" />
+                تسجيل الدخول
+              </button>
+            </form>
+
+            <div className={`mt-6 pt-5 border-t text-center text-xs ${darkMode ? 'border-slate-800 text-slate-500' : 'border-slate-100 text-slate-400'}`}>
+              نظام محمي ومخصص للإدارة فقط
+            </div>
+          </div>
+        </div>
+
+        {/* التذييل */}
+        <footer className="relative z-10 py-4 text-center text-xs">
+          <a
+            href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('مرحباً، أريد الاستفسار عن تطبيق دفتر')}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-600/20 transition"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>اطلب تطبيق خاص بك واتساب: {WHATSAPP_DISPLAY}</span>
+          </a>
+        </footer>
+      </div>
+    );
+  }
+
+  // 2) لوحة تحكم المالك الرئيسي (Super Admin)
+  if (currentUser.role === 'owner') {
+    return (
+      <div
+        dir="rtl"
+        className={`min-h-screen transition-colors ${
+          darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-800'
+        }`}
+      >
+        {toast && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl text-sm font-bold text-white bg-emerald-600">
+            {toast.msg}
+          </div>
+        )}
+
+        <header
+          className={`sticky top-0 z-30 border-b backdrop-blur-md px-6 py-4 flex items-center justify-between ${
+            darkMode ? 'bg-slate-900/90 border-slate-800' : 'bg-white/90 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <DaftarLogo className="w-10 h-10 rounded-xl" />
+            <div>
+              <h1 className="font-extrabold text-lg">لوحة تحكم المالك (Super Admin)</h1>
+              <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                إدارة المشتركين، رموز التفعيل، والتحكم بالاشتراكات
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handlePreviewExpiredMode}
+              className="px-3 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20"
+              title="الدخول الفوري لمعاينة النسخة المنتهية"
+            >
+              <Eye className="w-4 h-4" />
+              <span className="hidden sm:inline">معاينة النسخة المنتهية</span>
+            </button>
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className={`p-2.5 rounded-xl border ${
+                darkMode ? 'bg-slate-800 border-slate-700 text-amber-400' : 'bg-slate-100 border-slate-200 text-slate-700'
+              }`}
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={handleLogout}
+              className="px-4 py-2.5 rounded-xl bg-rose-500/10 text-rose-500 font-bold text-xs flex items-center gap-2 hover:bg-rose-500/20"
+            >
+              <LogOut className="w-4 h-4" /> خروج
+            </button>
+          </div>
+        </header>
+
+        <main className="max-w-5xl mx-auto p-6 space-y-6">
+          {/* نموذج إضافة مشترك جديد */}
+          <div
+            className={`p-6 rounded-3xl border shadow-sm ${
+              darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <h2 className="font-extrabold text-base mb-4 flex items-center gap-2">
+              <Plus className="w-5 h-5 text-emerald-500" />
+              إضافة مشترك / سوبرماركت جديد وتوليد رمز تفعيل
+            </h2>
+            <form onSubmit={handleAddSubscriber} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <input
+                type="text"
+                placeholder="اسم السوبرماركت"
+                value={newSubForm.shopName}
+                onChange={(e) => setNewSubForm({ ...newSubForm, shopName: e.target.value })}
+                className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                  darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                }`}
+              />
+              <input
+                type="text"
+                placeholder="رقم الواتساب"
+                value={newSubForm.phone}
+                onChange={(e) => setNewSubForm({ ...newSubForm, phone: e.target.value })}
+                className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                  darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                }`}
+              />
+              <input
+                type="text"
+                placeholder="اسم المستخدم"
+                value={newSubForm.username}
+                onChange={(e) => setNewSubForm({ ...newSubForm, username: e.target.value })}
+                className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                  darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                }`}
+              />
+              <input
+                type="text"
+                placeholder="كلمة المرور"
+                value={newSubForm.password}
+                onChange={(e) => setNewSubForm({ ...newSubForm, password: e.target.value })}
+                className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                  darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                }`}
+              />
+              <button
+                type="submit"
+                className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"
+              >
+                إضافة وتوليد رمز
+              </button>
+            </form>
+          </div>
+
+          {/* قائمة المشتركين */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setOwnerTab('active')}
+                className={`px-4 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition ${
+                  ownerTab === 'active'
+                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                    : darkMode
+                    ? 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                المشتركون الحاليون ({subscribers.filter((s) => !s.archived).length})
+              </button>
+              <button
+                onClick={() => setOwnerTab('archived')}
+                className={`px-4 py-2 rounded-2xl text-xs font-extrabold flex items-center gap-2 transition ${
+                  ownerTab === 'archived'
+                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20'
+                    : darkMode
+                    ? 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Trash2 className="w-4 h-4" />
+                الأرشيف ({subscribers.filter((s) => s.archived).length})
+              </button>
+            </div>
+
+            {ownerTab === 'active' ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {subscribers.filter((s) => !s.archived).length === 0 ? (
+                  <p className={`col-span-full text-center py-8 text-sm ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+                    لا يوجد مشتركون حاليون.
+                  </p>
+                ) : (
+                  subscribers
+                    .filter((s) => !s.archived)
+                    .map((sub) => (
+                      <div
+                        key={sub.id}
+                        className={`p-5 rounded-3xl border shadow-sm space-y-3 ${
+                          darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                        }`}
+                      >
                         <div className="flex items-start justify-between">
                           <div>
                             <h3 className="font-extrabold text-base">{sub.shopName}</h3>
-                            <p className={`text-xs mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>المستخدم: <span className="font-bold">{sub.username}</span> | كلمة المرور: <span className="font-bold">{sub.password}</span></p>
+                            <p className={`text-xs mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                              المستخدم: <span className="font-bold">{sub.username}</span> | كلمة المرور:{' '}
+                              <span className="font-bold">{sub.password}</span>
+                            </p>
                           </div>
-                          <span className={`px-3 py-1 rounded-full text-xs font-bold ${sub.status === 'active' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}`}>{sub.status === 'active' ? 'مفعّل' : 'موقوف'}</span>
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-bold ${
+                              sub.status === 'active'
+                                ? 'bg-emerald-500/10 text-emerald-500'
+                                : 'bg-rose-500/10 text-rose-500'
+                            }`}
+                          >
+                            {sub.status === 'active' ? 'مفعّل' : 'موقوف'}
+                          </span>
                         </div>
-                        <div className={`p-3 rounded-2xl flex items-center justify-between text-xs ${darkMode ? 'bg-slate-800' : 'bg-slate-50'}`}>
-                          <span className="font-bold text-amber-500 flex items-center gap-1.5"><Icon name="key-round" className="w-4 h-4" />{sub.licenseKey}</span>
-                          <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>{sub.phone || 'بدون رقم'}</span>
+
+                        <div
+                          className={`p-3 rounded-2xl flex items-center justify-between text-xs ${
+                            darkMode ? 'bg-slate-800' : 'bg-slate-50'
+                          }`}
+                        >
+                          <span className="font-bold text-amber-500 flex items-center gap-1.5">
+                            <KeyRound className="w-4 h-4" />
+                            {sub.licenseKey}
+                          </span>
+                          <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>
+                            {sub.phone || 'بدون رقم'}
+                          </span>
                         </div>
+
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          <button onClick={() => setEditingSub({ ...sub })} className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-blue-600 hover:bg-blue-700 text-white">
-                            <Icon name="edit" className="w-3.5 h-3.5" /> تعديل
+                          <button
+                            onClick={() => setEditingSub({ ...sub })}
+                            className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-blue-600 hover:bg-blue-700 text-white"
+                          >
+                            تعديل
                           </button>
-                          <button onClick={() => toggleSubscriberStatus(sub.id)} className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 text-white ${sub.status === 'active' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-600 hover:bg-emerald-700'}`}>
-                            <Icon name={sub.status === 'active' ? 'ban' : 'refresh-cw'} className="w-3.5 h-3.5" />
+                          <button
+                            onClick={() => toggleSubscriberStatus(sub.id)}
+                            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 text-white ${
+                              sub.status === 'active'
+                                ? 'bg-amber-500 hover:bg-amber-600'
+                                : 'bg-emerald-600 hover:bg-emerald-700'
+                            }`}
+                          >
                             {sub.status === 'active' ? 'إيقاف' : 'تفعيل'}
                           </button>
-                          <a href={`https://wa.me/${sub.phone?.replace(/[^0-9]/g, '') || WHATSAPP_NUMBER}?text=${encodeURIComponent(`مرحباً ${sub.shopName}\nبيانات الدخول لتطبيق دفتر:\nاسم المستخدم: ${sub.username}\nكلمة المرور: ${sub.password}\nرمز التفعيل: ${sub.licenseKey}`)}`} target="_blank" rel="noreferrer" className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-green-600 hover:bg-green-700 text-white">
-                            <Icon name="message-circle" className="w-3.5 h-3.5" /> واتساب
+                          <a
+                            href={`https://wa.me/${sub.phone?.replace(/[^0-9]/g, '') || WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                              `مرحباً ${sub.shopName}\nبيانات الدخول لتطبيق دفتر:\nاسم المستخدم: ${sub.username}\nكلمة المرور: ${sub.password}\nرمز التفعيل: ${sub.licenseKey}`
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-green-600 hover:bg-green-700 text-white"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" /> واتساب
                           </a>
-                          <button onClick={() => archiveSubscriber(sub.id)} className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-rose-600 hover:bg-rose-700 text-white">
-                            <Icon name="archive" className="w-3.5 h-3.5" /> للأرشيف
+                          <button
+                            onClick={() => archiveSubscriber(sub.id)}
+                            className="py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 bg-rose-600 hover:bg-rose-700 text-white"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> للأرشيف
                           </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    ))
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {subscribers.filter((s) => s.archived).length === 0 ? (
+                  <p className={`col-span-full text-center py-8 text-sm ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+                    الأرشيف فارغ حالياً.
+                  </p>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {subscribers.filter((s) => s.archived).length === 0 ? (
-                      <p className={`col-span-full text-center py-8 text-sm ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>الأرشيف فارغ حالياً.</p>
-                    ) : subscribers.filter((s) => s.archived).map((sub) => (
-                      <div key={sub.id} className={`p-5 rounded-3xl border shadow-sm space-y-3 opacity-85 ${darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                  subscribers
+                    .filter((s) => s.archived)
+                    .map((sub) => (
+                      <div
+                        key={sub.id}
+                        className={`p-5 rounded-3xl border shadow-sm space-y-3 opacity-85 ${
+                          darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                        }`}
+                      >
                         <div className="flex items-start justify-between">
                           <div>
                             <h3 className="font-extrabold text-base">{sub.shopName}</h3>
-                            <p className={`text-xs mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>المستخدم: <span className="font-bold">{sub.username}</span> | كلمة المرور: <span className="font-bold">{sub.password}</span></p>
+                            <p className={`text-xs mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                              المستخدم: <span className="font-bold">{sub.username}</span> | كلمة المرور:{' '}
+                              <span className="font-bold">{sub.password}</span>
+                            </p>
                           </div>
-                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-500">مؤرشف</span>
+                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-500">
+                            مؤرشف
+                          </span>
                         </div>
                         <div className="flex gap-2">
-                          <button onClick={() => restoreSubscriber(sub.id)} className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white">
-                            <Icon name="refresh-cw" className="w-3.5 h-3.5" /> استرجاع
+                          <button
+                            onClick={() => restoreSubscriber(sub.id)}
+                            className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" /> استرجاع
                           </button>
-                          <button onClick={() => deleteSubscriberPermanently(sub.id)} className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white">
-                            <Icon name="trash-2" className="w-3.5 h-3.5" /> حذف نهائي
+                          <button
+                            onClick={() => deleteSubscriberPermanently(sub.id)}
+                            className="flex-1 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> حذف نهائي
                           </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    ))
                 )}
-              </div>
-            </main>
-
-            {editingSub && (
-              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border ${darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-extrabold text-base">تعديل بيانات المشترك</h3>
-                    <button onClick={() => setEditingSub(null)} className="p-1.5 rounded-xl hover:bg-slate-500/10"><Icon name="x" className="w-5 h-5" /></button>
-                  </div>
-                  <form onSubmit={handleSaveEditSubscriber} className="space-y-3">
-                    <input type="text" required placeholder="اسم السوبرماركت" value={editingSub.shopName} onChange={(e) => setEditingSub({ ...editingSub, shopName: e.target.value })} className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'}`} />
-                    <input type="text" placeholder="رقم الواتساب" value={editingSub.phone} onChange={(e) => setEditingSub({ ...editingSub, phone: e.target.value })} className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'}`} />
-                    <input type="text" required placeholder="اسم المستخدم" value={editingSub.username} onChange={(e) => setEditingSub({ ...editingSub, username: e.target.value })} className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'}`} />
-                    <input type="text" required placeholder="كلمة المرور" value={editingSub.password} onChange={(e) => setEditingSub({ ...editingSub, password: e.target.value })} className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'}`} />
-                    <button type="submit" className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">حفظ التعديلات</button>
-                  </form>
-                </div>
               </div>
             )}
           </div>
-        );
-      }
-<!-- ... existing code ... -->
+        </main>
+
+        {/* نافذة تعديل بيانات المشترك */}
+        {editingSub && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border ${
+                darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-extrabold text-base">تعديل بيانات المشترك</h3>
+                <button
+                  onClick={() => setEditingSub(null)}
+                  className="p-1.5 rounded-xl hover:bg-slate-500/10"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveEditSubscriber} className="space-y-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="اسم السوبرماركت"
+                  value={editingSub.shopName}
+                  onChange={(e) => setEditingSub({ ...editingSub, shopName: e.target.value })}
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="text"
+                  placeholder="رقم الواتساب"
+                  value={editingSub.phone}
+                  onChange={(e) => setEditingSub({ ...editingSub, phone: e.target.value })}
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="اسم المستخدم"
+                  value={editingSub.username}
+                  onChange={(e) => setEditingSub({ ...editingSub, username: e.target.value })}
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="text"
+                  required
+                  placeholder="كلمة المرور"
+                  value={editingSub.password}
+                  onChange={(e) => setEditingSub({ ...editingSub, password: e.target.value })}
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <button
+                  type="submit"
+                  className="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm"
+                >
+                  حفظ التعديلات
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 3) واجهة صاحب السوبرماركت
+  const navItems = [
+    { id: 'dashboard', label: 'لوحة التحكم', icon: LayoutDashboard },
+    { id: 'sales', label: 'المبيعات اليومية', icon: ShoppingCart },
+    { id: 'debts', label: 'دفتر الديون', icon: BookOpen },
+    { id: 'expenses', label: 'المصاريف', icon: Receipt },
+  ];
+
+  return (
+    <div
+      dir="rtl"
+      className={`min-h-screen flex flex-col md:flex-row transition-colors duration-200 ${
+        darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-800'
+      }`}
+    >
+      {/* إشعار Toast */}
+      {toast && (
+        <div
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl shadow-xl text-sm font-bold text-white flex items-center gap-2 ${
+            toast.type === 'error' ? 'bg-rose-600' : 'bg-emerald-600'
+          }`}
+        >
+          {toast.type === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+          <span>{toast.msg}</span>
+        </div>
+      )}
+
+      {/* القائمة الجانبية للكمبيوتر */}
+      <aside
+        className={`hidden md:flex md:flex-col md:w-64 border-l p-5 shrink-0 justify-between ${
+          darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+        }`}
+      >
+        <div>
+          <div className="flex items-center gap-3 mb-8 px-1">
+            <DaftarLogo className="w-11 h-11 rounded-xl shadow-sm" />
+            <div>
+              <h1 className="font-extrabold text-xl text-emerald-600">دفتر</h1>
+              <p className={`text-xs truncate max-w-[140px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                {currentUser.shopName}
+              </p>
+            </div>
+          </div>
+
+          <nav className="space-y-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold transition ${
+                    active
+                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                      : darkMode
+                      ? 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="space-y-2 pt-4 border-t border-slate-200/50 dark:border-slate-800">
+          <button
+            onClick={() => setDarkMode(!darkMode)}
+            className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+              darkMode ? 'bg-slate-800 text-amber-400' : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <span>{darkMode ? 'الوضع النهاري' : 'الوضع المظلم'}</span>
+          </button>
+
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-500/10 transition"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* المحتوى الرئيسي */}
+      <div className="flex-1 flex flex-col min-w-0 pb-24 md:pb-0">
+        {/* شريط العودة للوحة المالك أثناء معاينة النسخة المنتهية */}
+        {forceExpiredPreview && (
+          <div className="bg-slate-900 text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
+            <span>👁 وضع المعاينة للمالك: هكذا تظهر النسخة المنتهية للمشترك</span>
+            <button
+              onClick={handleReturnToOwner}
+              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition"
+            >
+              العودة للوحة المالك
+            </button>
+          </div>
+        )}
+
+        {/* شريط علوي للجوال */}
+        <header
+          className={`md:hidden sticky top-0 z-20 flex items-center justify-between px-4 py-3 border-b backdrop-blur-md ${
+            darkMode ? 'bg-slate-900/90 border-slate-800' : 'bg-white/90 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <DaftarLogo className="w-9 h-9 rounded-xl" />
+            <div>
+              <h1 className="font-extrabold text-base text-emerald-600 leading-none">دفتر</h1>
+              <span className={`text-[11px] ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                {currentUser.shopName}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              className={`p-2 rounded-xl ${darkMode ? 'bg-slate-800 text-amber-400' : 'bg-slate-100 text-slate-700'}`}
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button onClick={handleLogout} className="p-2 rounded-xl bg-rose-500/10 text-rose-500">
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* شريط تنبيه الفترة التجريبية / انتهاء النسخة */}
+        {!trialStatus.isActivated && (
+          <div
+            className={`px-4 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+              trialStatus.isExpired
+                ? 'bg-rose-600 text-white'
+                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-b border-amber-500/20'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {trialStatus.isExpired ? <Lock className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+              <span>
+                {trialStatus.isExpired
+                  ? 'انتهت الفترة التجريبية — تم قفل الإضافة والحذف وعرض صافي الربح وكشف الحساب.'
+                  : `النسخة التجريبية المجانية: متبقي ${trialStatus.daysLeft} أيام.`}
+              </span>
+            </div>
+            <button
+              onClick={() => setShowActivateModal(true)}
+              className={`px-3 py-1 rounded-lg font-extrabold transition ${
+                trialStatus.isExpired
+                  ? 'bg-white text-rose-600 hover:bg-rose-50'
+                  : 'bg-amber-500 text-white hover:bg-amber-600'
+              }`}
+            >
+              تفعيل النسخة الكاملة
+            </button>
+          </div>
+        )}
+
+        <main className="flex-1 p-4 md:p-6 max-w-6xl w-full mx-auto space-y-6">
+          {/* 1) لوحة التحكم */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-6">
+              {/* بنر ترحيبي */}
+              <div className="rounded-3xl bg-gradient-to-l from-emerald-600 to-teal-700 p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-xs bg-white/15 px-3 py-1 rounded-full mb-2">
+                    <Cloud className="w-3.5 h-3.5" />
+                    <span>البيانات محفوظة ومتزامنة</span>
+                  </div>
+                  <h2 className="text-2xl font-extrabold">أهلاً بك، {currentUser.shopName}</h2>
+                  <p className="text-sm text-emerald-100 mt-1 flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4" />
+                    {new Date().toLocaleDateString('ar-EG', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setActiveTab('sales')}
+                  className="px-5 py-3 rounded-2xl bg-white text-emerald-700 font-extrabold text-sm shadow-md hover:bg-emerald-50 flex items-center justify-center gap-2 shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  تسجيل بيعة جديدة
+                </button>
+              </div>
+
+              {/* بطاقات الإحصائيات */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div
+                  className={`p-5 rounded-2xl border shadow-sm ${
+                    darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`text-xs font-bold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                      إجمالي المبيعات
+                    </span>
+                    <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500">
+                      <TrendingUp className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <p className="text-2xl font-extrabold text-emerald-500">{totalSales.toFixed(2)} ₪</p>
+                </div>
+
+                <div
+                  className={`p-5 rounded-2xl border shadow-sm ${
+                    darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`text-xs font-bold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                      الديون المستحقة
+                    </span>
+                    <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
+                      <BookOpen className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <p className="text-2xl font-extrabold text-amber-500">{totalDebtsRemaining.toFixed(2)} ₪</p>
+                </div>
+
+                <div
+                  className={`p-5 rounded-2xl border shadow-sm ${
+                    darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`text-xs font-bold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                      المصاريف
+                    </span>
+                    <div className="p-2 rounded-xl bg-rose-500/10 text-rose-500">
+                      <TrendingDown className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <p className="text-2xl font-extrabold text-rose-500">{totalExpenses.toFixed(2)} ₪</p>
+                </div>
+
+                <div
+                  className={`p-5 rounded-2xl border shadow-sm ${
+                    darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`text-xs font-bold ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                      صافي الربح
+                    </span>
+                    <div className="p-2 rounded-xl bg-teal-500/10 text-teal-500">
+                      {trialStatus.isExpired ? (
+                        <Lock className="w-4 h-4 text-rose-500" />
+                      ) : (
+                        <Wallet className="w-4 h-4" />
+                      )}
+                    </div>
+                  </div>
+                  {trialStatus.isExpired ? (
+                    <button
+                      onClick={() => setShowActivateModal(true)}
+                      className="flex items-center gap-2 text-sm font-bold text-rose-500 hover:underline mt-1"
+                    >
+                      <span className="blur-sm select-none">000.00 ₪</span>
+                      <span className="text-xs bg-rose-500/10 px-2 py-0.5 rounded-lg">مقفل — فعّل الآن</span>
+                    </button>
+                  ) : (
+                    <p className={`text-2xl font-extrabold ${netProfit >= 0 ? 'text-teal-500' : 'text-rose-500'}`}>
+                      {netProfit.toFixed(2)} ₪
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2) المبيعات اليومية */}
+          {activeTab === 'sales' && (
+            <div className="space-y-5">
+              <h2 className="text-xl font-extrabold">المبيعات اليومية</h2>
+
+              <form
+                onSubmit={handleAddSale}
+                className={`p-5 rounded-3xl border shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 ${
+                  darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                }`}
+              >
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  placeholder="المبلغ (₪)"
+                  value={saleForm.amount}
+                  onChange={(e) => setSaleForm({ ...saleForm, amount: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="الربح (اختياري 20%)"
+                  value={saleForm.profit}
+                  onChange={(e) => setSaleForm({ ...saleForm, profit: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <select
+                  value={saleForm.type}
+                  onChange={(e) => setSaleForm({ ...saleForm, type: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <option value="كاش">كاش</option>
+                  <option value="بطاقة">بطاقة</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="ملاحظة (اختياري)"
+                  value={saleForm.note}
+                  onChange={(e) => setSaleForm({ ...saleForm, note: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <button
+                  type="submit"
+                  className={`rounded-xl py-2.5 font-bold text-sm flex items-center justify-center gap-2 text-white ${
+                    trialStatus.isExpired
+                      ? 'bg-slate-400 cursor-not-allowed'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
+                >
+                  {trialStatus.isExpired ? <Lock className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  {trialStatus.isExpired ? 'مقفل (فعّل)' : 'تسجيل'}
+                </button>
+              </form>
+
+              <div className="space-y-2.5">
+                {sales.length === 0 ? (
+                  <p className={`text-center py-10 text-sm ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+                    لا توجد مبيعات مسجلة بعد.
+                  </p>
+                ) : (
+                  sales.map((s) => (
+                    <div
+                      key={s.id}
+                      className={`p-4 rounded-2xl border flex items-center justify-between ${
+                        darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-bold text-sm">{s.note}</p>
+                        <p className={`text-xs mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {s.type} • {formatDate(s.date)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="text-left">
+                          <p className="font-extrabold text-emerald-500 text-sm">{Number(s.amount).toFixed(2)} ₪</p>
+                          <p className="text-[11px] text-teal-500">ربح: {Number(s.profit).toFixed(2)} ₪</p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (!canModify()) return;
+                            setSales(sales.filter((item) => item.id !== s.id));
+                          }}
+                          className="p-2 text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                        >
+                          {trialStatus.isExpired ? (
+                            <Lock className="w-4 h-4 text-slate-400" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 3) دفتر الديون */}
+          {activeTab === 'debts' && (
+            <div className="space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <h2 className="text-xl font-extrabold">دفتر الديون</h2>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="ابحث باسم الزبون..."
+                    value={debtSearch}
+                    onChange={(e) => setDebtSearch(e.target.value)}
+                    className={`w-full pr-9 pl-4 py-2 rounded-xl border text-sm outline-none ${
+                      darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <form
+                onSubmit={handleAddDebt}
+                className={`p-5 rounded-3xl border shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 ${
+                  darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                }`}
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="اسم الزبون"
+                  value={debtForm.name}
+                  onChange={(e) => setDebtForm({ ...debtForm, name: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="text"
+                  placeholder="رقم الجوال"
+                  value={debtForm.phone}
+                  onChange={(e) => setDebtForm({ ...debtForm, phone: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  placeholder="مبلغ الدين (₪)"
+                  value={debtForm.amount}
+                  onChange={(e) => setDebtForm({ ...debtForm, amount: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="text"
+                  placeholder="المشتريات / ملاحظة"
+                  value={debtForm.note}
+                  onChange={(e) => setDebtForm({ ...debtForm, note: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <button
+                  type="submit"
+                  className={`rounded-xl py-2.5 font-bold text-sm flex items-center justify-center gap-2 text-white ${
+                    trialStatus.isExpired
+                      ? 'bg-slate-400 cursor-not-allowed'
+                      : 'bg-amber-500 hover:bg-amber-600'
+                  }`}
+                >
+                  {trialStatus.isExpired ? <Lock className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  {trialStatus.isExpired ? 'مقفل (فعّل)' : 'إضافة زبون'}
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredDebts.length === 0 ? (
+                  <p className={`col-span-full text-center py-10 text-sm ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+                    لا توجد ديون مسجلة حالياً.
+                  </p>
+                ) : (
+                  filteredDebts.map((debt) => (
+                    <div
+                      key={debt.id}
+                      className={`p-5 rounded-3xl border shadow-sm space-y-3 ${
+                        darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <h3 className="font-extrabold text-base">{debt.name}</h3>
+                          <p className={`text-xs ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {debt.phone || 'بدون رقم جوال'}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (!canModify()) return;
+                            setDebts(debts.filter((item) => item.id !== debt.id));
+                          }}
+                          className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                        >
+                          {trialStatus.isExpired ? (
+                            <Lock className="w-4 h-4 text-slate-400" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="flex gap-4 text-xs">
+                        <div>
+                          <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>إجمالي الدين: </span>
+                          <span className="font-bold">{Number(debt.total).toFixed(2)} ₪</span>
+                        </div>
+                        <div>
+                          <span className={darkMode ? 'text-slate-400' : 'text-slate-500'}>المتبقي: </span>
+                          <span className="font-extrabold text-amber-500">{Number(debt.remaining).toFixed(2)} ₪</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          onClick={() => {
+                            if (!canModify()) return;
+                            setSelectedDebt(debt);
+                            setDebtActionModal('purchase');
+                          }}
+                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 text-white ${
+                            trialStatus.isExpired ? 'bg-slate-400' : 'bg-amber-500 hover:bg-amber-600'
+                          }`}
+                        >
+                          {trialStatus.isExpired ? <Lock className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}{' '}
+                          مشتريات
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (!canModify()) return;
+                            setSelectedDebt(debt);
+                            setDebtActionModal('payment');
+                          }}
+                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 text-white ${
+                            trialStatus.isExpired ? 'bg-slate-400' : 'bg-emerald-600 hover:bg-emerald-700'
+                          }`}
+                        >
+                          {trialStatus.isExpired ? (
+                            <Lock className="w-3.5 h-3.5" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}{' '}
+                          تسديد
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (trialStatus.isExpired) {
+                              setShowActivateModal(true);
+                              showToast('عرض كشف الحساب المفصل متاح في النسخة المفعّلة فقط.', 'error');
+                              return;
+                            }
+                            setSelectedDebt(debt);
+                            setDebtActionModal('history');
+                          }}
+                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1 ${
+                            trialStatus.isExpired
+                              ? 'bg-rose-500/10 text-rose-500'
+                              : darkMode
+                              ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          }`}
+                        >
+                          {trialStatus.isExpired ? (
+                            <Lock className="w-3.5 h-3.5" />
+                          ) : (
+                            <History className="w-3.5 h-3.5" />
+                          )}{' '}
+                          السجل
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 4) المصاريف */}
+          {activeTab === 'expenses' && (
+            <div className="space-y-5">
+              <h2 className="text-xl font-extrabold">المصاريف والمشتريات</h2>
+
+              <form
+                onSubmit={handleAddExpense}
+                className={`p-5 rounded-3xl border shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 ${
+                  darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                }`}
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="وصف المصروف"
+                  value={expenseForm.title}
+                  onChange={(e) => setExpenseForm({ ...expenseForm, title: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  placeholder="المبلغ (₪)"
+                  value={expenseForm.amount}
+                  onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <select
+                  value={expenseForm.category}
+                  onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
+                  className={`px-4 py-2.5 rounded-xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <option value="بضاعة">بضاعة</option>
+                  <option value="إيجار">إيجار</option>
+                  <option value="كهرباء وماء">كهرباء وماء</option>
+                  <option value="أخرى">أخرى</option>
+                </select>
+                <button
+                  type="submit"
+                  className={`rounded-xl py-2.5 font-bold text-sm flex items-center justify-center gap-2 text-white ${
+                    trialStatus.isExpired
+                      ? 'bg-slate-400 cursor-not-allowed'
+                      : 'bg-rose-600 hover:bg-rose-700'
+                  }`}
+                >
+                  {trialStatus.isExpired ? <Lock className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                  {trialStatus.isExpired ? 'مقفل (فعّل)' : 'تسجيل مصروف'}
+                </button>
+              </form>
+
+              <div className="space-y-2.5">
+                {expenses.length === 0 ? (
+                  <p className={`text-center py-10 text-sm ${darkMode ? 'text-slate-500' : 'text-slate-400'}`}>
+                    لا توجد مصاريف مسجلة بعد.
+                  </p>
+                ) : (
+                  expenses.map((ex) => (
+                    <div
+                      key={ex.id}
+                      className={`p-4 rounded-2xl border flex items-center justify-between ${
+                        darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-bold text-sm">{ex.title}</p>
+                        <p className={`text-xs mt-0.5 ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {ex.category} • {formatDate(ex.date)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-extrabold text-rose-500 text-sm">-{Number(ex.amount).toFixed(2)} ₪</span>
+                        <button
+                          onClick={() => {
+                            if (!canModify()) return;
+                            setExpenses(expenses.filter((item) => item.id !== ex.id));
+                          }}
+                          className="p-2 text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                        >
+                          {trialStatus.isExpired ? (
+                            <Lock className="w-4 h-4 text-slate-400" />
+                          ) : (
+                            <Trash2 className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </main>
+
+        {/* التذييل المطلوب */}
+        <footer
+          className={`mt-auto py-4 px-4 text-center border-t text-xs ${
+            darkMode ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'
+          }`}
+        >
+          <a
+            href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('مرحباً، أرغب بطلب تطبيق خاص بي')}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>اطلب تطبيق خاص بك واتساب: {WHATSAPP_DISPLAY}</span>
+          </a>
+        </footer>
+      </div>
+
+      {/* شريط التنقل السفلي للجوال */}
+      <nav
+        className={`md:hidden fixed bottom-0 inset-x-0 z-30 border-t flex justify-around py-2 px-1 ${
+          darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+        }`}
+      >
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold ${
+                active ? 'text-emerald-600' : darkMode ? 'text-slate-400' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* نافذة إضافة مشتريات / تسديد دفعة / عرض السجل */}
+      {debtActionModal && selectedDebt && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div
+            className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border max-h-[85vh] overflow-y-auto ${
+              darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-extrabold text-base">
+                {debtActionModal === 'purchase'
+                  ? `إضافة مشتريات — ${selectedDebt.name}`
+                  : debtActionModal === 'payment'
+                  ? `تسديد دفعة — ${selectedDebt.name}`
+                  : `كشف حساب — ${selectedDebt.name}`}
+              </h3>
+              <button
+                onClick={() => {
+                  setDebtActionModal(null);
+                  setSelectedDebt(null);
+                }}
+                className="p-1.5 rounded-xl hover:bg-slate-500/10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {debtActionModal === 'history' ? (
+              <div className="space-y-2.5">
+                {(selectedDebt.transactions || []).length === 0 ? (
+                  <p className="text-center text-xs text-slate-400 py-6">لا توجد حركات مسجلة.</p>
+                ) : (
+                  (selectedDebt.transactions || []).map((tx) => (
+                    <div
+                      key={tx.id}
+                      className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${
+                        darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <div>
+                        <p className="font-bold">{tx.note}</p>
+                        <p className={darkMode ? 'text-slate-400' : 'text-slate-500'}>{formatDate(tx.date)}</p>
+                      </div>
+                      <span
+                        className={`font-extrabold ${
+                          tx.type === 'purchase' ? 'text-amber-500' : 'text-emerald-500'
+                        }`}
+                      >
+                        {tx.type === 'purchase' ? '+' : '-'}
+                        {Number(tx.amount).toFixed(2)} ₪
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handleDebtAction} className="space-y-3">
+                <input
+                  type="number"
+                  step="0.01"
+                  required
+                  placeholder="المبلغ (₪)"
+                  value={actionAmount}
+                  onChange={(e) => setActionAmount(e.target.value)}
+                  className={`w-full px-4 py-3 rounded-2xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <input
+                  type="text"
+                  placeholder={debtActionModal === 'purchase' ? 'تفاصيل المشتريات' : 'ملاحظة الدفعة'}
+                  value={actionNote}
+                  onChange={(e) => setActionNote(e.target.value)}
+                  className={`w-full px-4 py-3 rounded-2xl border text-sm outline-none ${
+                    darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                  }`}
+                />
+                <button
+                  type="submit"
+                  className={`w-full py-3 rounded-2xl text-white font-bold text-sm ${
+                    debtActionModal === 'purchase' ? 'bg-amber-500 hover:bg-amber-600' : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
+                >
+                  حفظ العملية
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* نافذة تفعيل النسخة الكاملة */}
+      {showActivateModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div
+            className={`w-full max-w-md rounded-3xl p-6 shadow-2xl border ${
+              darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2 text-emerald-500 font-extrabold text-base">
+                <Unlock className="w-5 h-5" />
+                <span>تفعيل النسخة الكاملة</span>
+              </div>
+              <button onClick={() => setShowActivateModal(false)} className="p-1.5 rounded-xl hover:bg-slate-500/10">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className={`text-xs mb-4 leading-relaxed ${darkMode ? 'text-slate-400' : 'text-slate-500'}`}>
+              أدخل رمز التفعيل الخاص بمتجرك لفتح جميع ميزات تطبيق <strong>دفتر</strong> مدى الحياة (إضافة المبيعات، الديون،
+              كشف الحساب المفصل، وعرض صافي الربح).
+            </p>
+
+            <form onSubmit={handleActivate} className="space-y-3">
+              <input
+                type="text"
+                required
+                placeholder="مثال: DFTR-2026-VIP1"
+                value={licenseInput}
+                onChange={(e) => setLicenseInput(e.target.value)}
+                className={`w-full px-4 py-3 rounded-2xl border text-sm font-mono text-center outline-none ${
+                  darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
+                }`}
+              />
+              <button
+                type="submit"
+                className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm"
+              >
+                تفعيل الآن
+              </button>
+            </form>
+
+            <div className="mt-4 pt-4 border-t border-slate-200/50 dark:border-slate-800 text-center">
+              <a
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
+                  `مرحباً، أريد الحصول على رمز تفعيل لتطبيق دفتر لمتجر: ${currentUser.shopName}`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="w-full py-2.5 rounded-2xl bg-green-600 hover:bg-green-700 text-white font-bold text-xs inline-flex items-center justify-center gap-2"
+              >
+                <MessageCircle className="w-4 h-4" />
+                طلب رمز التفعيل عبر واتساب
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
